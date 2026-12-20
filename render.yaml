@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: entre-dos
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true
+    healthCheckPath: /api/version
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TZ_PAREJA
+        value: America/Santiago
