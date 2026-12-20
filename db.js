@@ -8,7 +8,7 @@ import pg from 'pg';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const FILE = path.join(dir, 'data.json');
-const url = process.env.DATABASE_URL;
+const url = (process.env.DATABASE_URL || '').trim().replace(/^DATABASE_URL=/, '').replace(/^['"]|['"]$/g, '');
 let pool = null;
 let mem = {};
 
