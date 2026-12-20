@@ -184,6 +184,7 @@ app.post('/api/letters', auth, wrap(async (req, res) => {
   if (!Number.isFinite(openAt) || openAt > Date.now() + 86400000 * 365 * 5) return res.status(400).json({ error: 'Fecha no válida' });
   const ready = openAt <= Date.now();
   c.letters.push({ id: rid(8), from: me.id, body, openAt: Math.max(openAt, Date.now() - 1000), createdAt: Date.now(), openedAt: null, notifiedReady: ready });
+  if (!ready) pendingLetters++;
   await notify(partner, { title: 'Te llegó una carta', body: ready ? `De ${me.name}. Puedes abrirla cuando quieras.` : `De ${me.name}. Sellada hasta el ${fmtFecha(openAt)}.`, tag: 'carta' });
   await saveCouple(c);
   broadcast(c.code);
@@ -234,25 +235,41 @@ app.use(express.static(PUB, { setHeaders: res => res.setHeader('Cache-Control', 
 
 app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ error: 'Error del servidor' }); });
 
-// Aviso cuando una carta sellada llega a su fecha.
-setInterval(async () => {
+// ---------- aviso al celular cuando una carta sellada ya se puede abrir ----------
+let pendingLetters = 0; // cartas selladas que aún esperan su aviso
+let checking = false;
+async function checkLetters() {
+  if (checking) return;
+  checking = true;
   try {
+    let pending = 0;
     for (const code of (await get('index')) || []) {
       const c = await get('c:' + code);
       if (!c) continue;
       let dirty = false;
       for (const l of c.letters) {
-        if (!l.notifiedReady && l.openAt <= Date.now()) {
-          const to = c.members.find(m => m.id !== l.from);
-          const from = c.members.find(m => m.id === l.from);
-          await notify(to, { title: 'Una carta se acaba de abrir', body: `La carta de ${from?.name || 'tu pareja'} ya se puede leer.`, tag: 'carta' });
-          l.notifiedReady = true; dirty = true;
-        }
+        if (l.notifiedReady) continue;
+        if (l.openAt > Date.now()) { pending++; continue; }
+        const to = c.members.find(m => m.id !== l.from);
+        const from = c.members.find(m => m.id === l.from);
+        await notify(to, { title: 'Tu carta ya se puede abrir', body: `La carta de ${from?.name || 'tu pareja'} terminó de esperar. Ábrela cuando quieras.`, tag: 'carta-' + l.id, renotify: true });
+        l.notifiedReady = true; dirty = true;
       }
       if (dirty) { await saveCouple(c); broadcast(code); }
     }
+    pendingLetters = pending;
   } catch (e) { console.error('cartas', e); }
-}, 60000);
+  finally { checking = false; }
+}
+checkLetters();                       // al despertar, revisa de inmediato las que vencieron mientras dormía
+setInterval(checkLetters, 20000);
+
+// Render (plan gratis) duerme el servidor tras 15 min sin visitas y ahí no podría avisar.
+// Se visita a sí mismo cada 10 min para no dormirse nunca (toques y cartas al instante).
+const SELF = process.env.RENDER_EXTERNAL_URL;
+if (SELF) setInterval(() => {
+  fetch(SELF + '/api/version').catch(() => {});
+}, 10 * 60 * 1000);
 
 const PORT = process.env.PORT || 3300;
 app.listen(PORT, () => console.log(`Entre dos en http://localhost:${PORT} (v${VERSION})`));
