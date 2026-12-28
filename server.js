@@ -264,12 +264,8 @@ async function checkLetters() {
 checkLetters();                       // al despertar, revisa de inmediato las que vencieron mientras dormía
 setInterval(checkLetters, 20000);
 
-// Render (plan gratis) duerme el servidor tras 15 min sin visitas y ahí no podría avisar.
-// Se visita a sí mismo cada 10 min para no dormirse nunca (toques y cartas al instante).
-const SELF = process.env.RENDER_EXTERNAL_URL;
-if (SELF) setInterval(() => {
-  fetch(SELF + '/api/version').catch(() => {});
-}, 10 * 60 * 1000);
+// Sin visita automática: en el plan gratis de Render el servidor se duerme tras 15 min sin uso
+// para no gastar las horas compartidas. Al despertar, checkLetters() avisa las cartas que vencieron.
 
 const PORT = process.env.PORT || 3300;
 app.listen(PORT, () => console.log(`Entre dos en http://localhost:${PORT} (v${VERSION})`));
