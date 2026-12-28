@@ -96,7 +96,17 @@ app.post('/api/join', wrap(async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Escribe tu nombre' });
   const c = code && await get('c:' + code);
   if (!c) return res.status(404).json({ error: 'Ese código no existe' });
-  if (c.members.length >= 2) return res.status(409).json({ error: 'Este espacio ya tiene a sus dos personas' });
+  // Volver a entrar (otro teléfono o link nuevo): mismo código + mismo nombre recupera su sesión con todo.
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const back = c.members.find(m => norm(m.name) === norm(name));
+  if (back) {
+    back.subs = []; // los avisos del link anterior ya no sirven; se vuelven a activar aquí
+    await saveCouple(c);
+    const token = rid(24);
+    await set('tok:' + token, { code, memberId: back.id });
+    return res.json({ token, returning: true });
+  }
+  if (c.members.length >= 2) return res.status(409).json({ error: 'Este espacio ya tiene a sus dos personas. Si eres una de ellas, escribe tu nombre tal como lo pusiste la primera vez.' });
   const me = { id: rid(8), name, subs: [] };
   c.members.push(me);
   await notify(c.members[0], { title: 'Entre dos', body: `${name} acaba de llegar. Ya están los dos.`, tag: 'join' });

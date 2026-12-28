@@ -265,7 +265,7 @@ function viewWelcome() {
       <div class="grow"></div>
       <div class="actions">
         <button class="btn btn-accent btn-block" data-act="ob" data-step="create">Crear nuestro espacio</button>
-        <button class="btn btn-ghost btn-block" data-act="ob" data-step="join">Tengo un código</button>
+        <button class="btn btn-ghost btn-block" data-act="ob" data-step="join">Tengo un código o ya teníamos espacio</button>
       </div>
     </div>`;
   const join = st === 'join';
@@ -273,7 +273,7 @@ function viewWelcome() {
     <form class="welcome view" data-form="${st}">
       <button type="button" class="back" data-act="ob" data-step="start">${I.back} Volver</button>
       <h1 style="font-size:38px">${join ? 'Entrar con <em>código</em>' : 'Empecemos'}</h1>
-      <p class="lede">${join ? 'Escribe el código que te compartió tu pareja.' : 'Después te daremos un código para invitar a tu pareja.'}</p>
+      <p class="lede">${join ? 'Escribe el código de su espacio. Si ya lo usaban, pon tu nombre igual que la primera vez y vuelve todo: cartas, respuestas y la cuenta regresiva.' : 'Después te daremos un código para invitar a tu pareja.'}</p>
       <label class="field"><span>Tu nombre o como te dice</span>
         <input class="input" name="name" maxlength="30" autocomplete="given-name" required value="${esc(onboard.name)}"></label>
       ${join ? `<label class="field"><span>Código</span>
@@ -567,7 +567,7 @@ document.addEventListener('submit', async e => {
       token = r.token; localStorage.setItem('ed_token', token);
       document.activeElement?.blur();
       await refresh(); connectStream(); syncPush();
-      if (kind === 'join') toast(`Listo. Ya están los dos.`);
+      if (kind === 'join') toast(r.returning ? 'Bienvenido de vuelta. Está todo como lo dejaron.' : 'Listo. Ya están los dos.');
       return;
     }
     if (kind === 'answer') {
