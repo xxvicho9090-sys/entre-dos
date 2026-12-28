@@ -1,0 +1,17 @@
+name: Avisar cartas listas
+
+# Cada 10 minutos le pide a la app que avise las cartas que ya se pueden abrir.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Revisar cartas
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://entre-dos.vercel.app' }}
+        run: curl -fsS -m 60 -X POST "$APP_URL/api/cron/letters" || true

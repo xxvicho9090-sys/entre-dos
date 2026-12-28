@@ -55,6 +55,7 @@ async function refresh() {
     S = await api('GET', '/api/state');
     localStorage.setItem('ed_state', JSON.stringify(S));
     online = true;
+    if (S.realtime === false && !polling) { polling = true; es?.close(); es = null; live = true; }
     if (prev && S.touch.lastIn && S.touch.lastIn !== prev.touch.lastIn && Date.now() - S.touch.lastIn < 15000) gotTouch();
     if (S.version && window.__V && S.version !== window.__V) checkUpdate();
     window.__V ||= S.version;
@@ -66,8 +67,11 @@ async function refresh() {
 
 /* Tiempo real: el servidor avisa cuando algo cambia y ambos teléfonos se ponen al día. */
 let es = null, esRetry = 0;
+// En Vercel no hay conexión en vivo: se consulta cada pocos segundos (modo "polling").
+let polling = S?.realtime === false;
 function connectStream() {
   if (!token || es) return;
+  if (polling) { live = true; paintLive(); return; }
   es = new EventSource('/api/stream?t=' + encodeURIComponent(token));
   es.addEventListener('hello', e => {
     live = true; esRetry = 0;
@@ -79,6 +83,7 @@ function connectStream() {
   es.addEventListener('touch', () => refresh());
   es.onerror = () => {
     live = false; es.close(); es = null; paintLive();
+    if (S?.realtime === false) { polling = true; live = true; paintLive(); return; }
     setTimeout(connectStream, Math.min(30000, 1500 * 2 ** esRetry++));
   };
 }
@@ -89,7 +94,13 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('online', () => { online = true; refresh(); connectStream(); });
 addEventListener('offline', () => { online = false; render(); });
-setInterval(() => { if (document.visibilityState === 'visible' && !live) refresh(); }, 20000);
+// Con la app a la vista: cada 4 s en modo polling (o cada 20 s si se cortó la conexión en vivo).
+let lastPoll = 0;
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !token) return;
+  const gap = polling ? 4000 : live ? Infinity : 20000;
+  if (Date.now() - lastPoll >= gap) { lastPoll = Date.now(); refresh(); }
+}, 1000);
 
 /* ---------- actualización automática ---------- */
 async function setupSW() {
